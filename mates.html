@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Qüestionari: Proporcionalitat i Percentatges</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f4f9; color: #333; margin: 0; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h1 { color: #2c3e50; text-align: center; }
+        .hidden { display: none; }
+        
+        /* Estils del Login */
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input[type="text"], input[type="email"] { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        button { background-color: #3498db; color: white; padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; width: 100%; margin-top: 10px; }
+        button:hover { background-color: #2980b9; }
+        button.secondary { background-color: #95a5a6; }
+        button.secondary:hover { background-color: #7f8c8d; }
+        
+        /* Estils del Quiz */
+        #timer { font-size: 1.2em; font-weight: bold; color: #e74c3c; text-align: right; margin-bottom: 20px; }
+        .question-box { margin-bottom: 20px; padding: 20px; background: #f9f9f9; border-left: 5px solid #3498db; }
+        .options label { display: block; margin: 10px 0; cursor: pointer; padding: 10px; background: white; border: 1px solid #eee; border-radius: 4px; transition: 0.2s; }
+        .options label:hover { background-color: #eaf2f8; }
+        .options input { margin-right: 10px; }
+        
+        /* Navegació */
+        .nav-buttons { display: flex; justify-content: space-between; margin-top: 20px; }
+        .nav-buttons button { width: 48%; }
+
+        /* Resultats */
+        #result-screen { text-align: center; }
+        .score-display { font-size: 2em; margin: 20px 0; font-weight: bold; color: #27ae60; }
+        .score-details { text-align: left; background: #eee; padding: 15px; border-radius: 5px; margin-bottom: 20px; }
+        #send-mail-btn { background-color: #27ae60; }
+        #send-mail-btn:hover { background-color: #219150; }
+        .error { color: red; font-size: 0.9em; display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="login-screen">
+        <h1>Examen de Proporcionalitat</h1>
+        <p>Benvingut/da. Introdueix les teves dades per començar. Tens 45 minuts.</p>
+        <div class="form-group">
+            <label>Nom:</label>
+            <input type="text" id="nom" placeholder="El teu nom">
+        </div>
+        <div class="form-group">
+            <label>Cognoms:</label>
+            <input type="text" id="cognoms" placeholder="Els teus cognoms">
+        </div>
+        <div class="form-group">
+            <label>Correu electrònic (@cfasinguerlin.com):</label>
+            <input type="email" id="email" placeholder="usuari@cfasinguerlin.com">
+            <p id="email-error" class="error">El correu ha de ser del domini @cfasinguerlin.com</p>
+        </div>
+        <button onclick="startQuiz()">Començar Examen</button>
+    </div>
+
+    <div id="quiz-screen" class="hidden">
+        <div id="timer">Temps restant: 45:00</div>
+        <div id="question-container"></div>
+        <div class="nav-buttons">
+            <button id="prev-btn" class="secondary" onclick="prevQuestion()" disabled>Anterior</button>
+            <button id="next-btn" onclick="nextQuestion()">Següent</button>
+        </div>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h1>Resultats de l'Examen</h1>
+        <p>Has completat el qüestionari.</p>
+        <div class="score-display">Nota Final: <span id="final-score">0</span> / 10</div>
+        
+        <div class="score-details">
+            <p><strong>Alumne:</strong> <span id="res-name"></span></p>
+            <p><strong>Encerts (+0.4):</strong> <span id="res-correct">0</span></p>
+            <p><strong>Errors (-0.25):</strong> <span id="res-wrong">0</span></p>
+            <p><strong>En blanc (0):</strong> <span id="res-blank">0</span></p>
+        </div>
+
+        <p>Fes clic al botó per enviar el resultat al professor Antoni:</p>
+        <button id="send-mail-btn" onclick="sendEmail()">Enviar Resultats a Antoni</button>
+    </div>
+</div>
+
+<script>
+    // --- DADES DEL QÜESTIONARI ---
+    const questions = [
+        // Regla de tres directa
+        { q: "Un cotxe consumeix 6 litres de gasolina cada 100 km. Quants litres consumirà en un viatge de 450 km?", options: ["25 litres", "27 litres", "30 litres", "24 litres"], correct: 1 },
+        { q: "Si 5 kg de taronges costen 8,50 €, quant costaran 12 kg?", options: ["20,40 €", "18,50 €", "21,00 €", "19,80 €"], correct: 0 },
+        { q: "Per fer un pastís per a 4 persones calen 200 g de farina. Quanta farina cal per a 10 persones?", options: ["400 g", "450 g", "500 g", "600 g"], correct: 2 },
+        { q: "Una font raja 18 litres d'aigua en 3 minuts. Quant trigarà a omplir un dipòsit de 120 litres?", options: ["15 minuts", "18 minuts", "20 minuts", "25 minuts"], correct: 2 },
+        { q: "En un mapa a escala 1:50.000, dos pobles estan separats per 4 cm. Quina és la distància real?", options: ["20 km", "2 km", "200 m", "0,5 km"], correct: 1 },
+
+        // Regla de tres inversa
+        { q: "Si 3 pintors triguen 12 dies a pintar una casa, quant trigaran 9 pintors treballant al mateix ritme?", options: ["4 dies", "36 dies", "6 dies", "9 dies"], correct: 0 },
+        { q: "Un cotxe triga 5 hores a fer un trajecte a 80 km/h. Quant trigarà si va a 100 km/h?", options: ["3 hores", "4 hores", "6,25 hores", "4,5 hores"], correct: 1 },
+        { q: "Amb el pinso que tinc, puc alimentar 20 vaques durant 30 dies. Si compro 10 vaques més, per a quants dies tindré menjar?", options: ["15 dies", "20 dies", "45 dies", "25 dies"], correct: 1 },
+        { q: "Quatre aixetes omplen una piscina en 10 hores. Si tanquem una aixeta, quant trigaran les altres tres?", options: ["13 hores i 20 min", "7 hores i 30 min", "12 hores", "15 hores"], correct: 0 },
+        { q: "Per pavimentar un carrer, 6 obrers necessiten 8 dies. Quants obrers farien falta per fer-ho en 3 dies?", options: ["12 obrers", "14 obrers", "16 obrers", "10 obrers"], correct: 2 },
+
+        // Percentatges bàsics
+        { q: "Calcula el 15% de 4.200.", options: ["630", "420", "580", "645"], correct: 0 },
+        { q: "En una classe de 30 alumnes, el 40% són nois. Quantes noies hi ha?", options: ["12", "15", "18", "20"], correct: 2 },
+        { q: "He comprat un jersei que valia 50 € però tenia un descompte del 20%. Quant he pagat?", options: ["30 €", "40 €", "35 €", "38 €"], correct: 1 },
+        { q: "El preu d'un producte és de 20 € sense IVA. Si l'IVA és del 21%, quin és el preu final?", options: ["22,10 €", "24,20 €", "25,00 €", "21,20 €"], correct: 1 },
+        { q: "De 50 llançaments a cistella, n'he encertat 35. Quin és el meu percentatge d'encert?", options: ["65%", "70%", "75%", "80%"], correct: 1 },
+
+        // Problemes variats (Nivell Mig-Alt)
+        { q: "Si augmentem un preu de 100 € un 20% i després el rebaixem un 20%, quin és el preu final?", options: ["100 €", "96 €", "104 €", "90 €"], correct: 1 },
+        { q: "Un article costa 150 € amb un 25% de descompte ja aplicat. Quin era el preu original?", options: ["187,5 €", "200 €", "175 €", "225 €"], correct: 1 },
+        { q: "Tres socis es reparteixen 6.000 € de beneficis proporcionalment a la seva inversió. Si van posar 2€, 3€ i 5€ (milers) respectivament, quant rep el segon?", options: ["1.200 €", "1.800 €", "3.000 €", "2.000 €"], correct: 1 },
+        { q: "Una roda de bicicleta dóna 2.000 voltes per recórrer 4 km. Quantes voltes donarà per recórrer 10 km?", options: ["4.000", "5.000", "6.000", "4.500"], correct: 1 },
+        { q: "El 25% del 50% d'una quantitat és equivalent a:", options: ["El 12,5%", "El 75%", "El 10%", "El 20%"], correct: 0 },
+
+        // Més problemes de barreja
+        { q: "Una aixeta A omple un dipòsit en 3 hores i una B en 6 hores. Quant trigaran si les obrim totes dues?", options: ["4,5 hores", "2 hores", "1,5 hores", "3 hores"], correct: 1 },
+        { q: "Si el radi d'un cercle es duplica, com varia la seva àrea?", options: ["Es duplica", "Es triplica", "Es quadruplica", "Es manté igual"], correct: 2 },
+        { q: "Un tren recorre 3/4 del camí en 2 hores. Quant trigarà a fer tot el camí al mateix ritme?", options: ["2h 30min", "2h 40min", "3h", "3h 15min"], correct: 1 },
+        { q: "En una barreja de 500g, el 10% és sucre. Si afegim 100g més de sucre, quin % de sucre tindrà la nova barreja?", options: ["20%", "25%", "30%", "15%"], correct: 1 },
+        { q: "Si 1 euro equival a 1,10 dòlars, quants euros són 55 dòlars?", options: ["50 €", "60,5 €", "45 €", "52 €"], correct: 0 }
+    ];
+
+    // --- ESTAT DEL JOC ---
+    let currentQuestion = 0;
+    let userAnswers = new Array(questions.length).fill(null);
+    let timer;
+    let timeLeft = 45 * 60; // 45 minuts en segons
+    let userData = { nom: "", cognom: "", email: "" };
+
+    // --- FUNCIONS ---
+
+    function startQuiz() {
+        const nom = document.getElementById("nom").value.trim();
+        const cognoms = document.getElementById("cognoms").value.trim();
+        const email = document.getElementById("email").value.trim();
+        const emailError = document.getElementById("email-error");
+
+        // Validació
+        if (!nom || !cognoms || !email) {
+            alert("Si us plau, omple tots els camps.");
+            return;
+        }
+
+        // Validació de domini
+        const domainRegex = /^[a-zA-Z0-9._%+-]+@cfasinguerlin\.com$/;
+        if (!domainRegex.test(email)) {
+            emailError.style.display = "block";
+            return;
+        } else {
+            emailError.style.display = "none";
+        }
+
+        userData.nom = nom;
+        userData.cognom = cognoms;
+        userData.email = email;
+
+        // Canvi de pantalla
+        document.getElementById("login-screen").classList.add("hidden");
+        document.getElementById("quiz-screen").classList.remove("hidden");
+
+        loadQuestion();
+        startTimer();
+    }
+
+    function startTimer() {
+        const timerDisplay = document.getElementById("timer");
+        timer = setInterval(() => {
+            if (timeLeft <= 0) {
+                clearInterval(timer);
+                finishQuiz();
+            } else {
+                timeLeft--;
+                let m = Math.floor(timeLeft / 60);
+                let s = timeLeft % 60;
+                timerDisplay.textContent = `Temps restant: ${m}:${s < 10 ? '0' : ''}${s}`;
+            }
+        }, 1000);
+    }
+
+    function loadQuestion() {
+        const container = document.getElementById("question-container");
+        const q = questions[currentQuestion];
+        
+        let html = `
+            <div class="question-box">
+                <h3>Pregunta ${currentQuestion + 1} de ${questions.length}</h3>
+                <p>${q.q}</p>
+                <div class="options">
+        `;
+
+        q.options.forEach((opt, index) => {
+            const checked = userAnswers[currentQuestion] === index ? "checked" : "";
+            html += `
+                <label>
+                    <input type="radio" name="option" value="${index}" onclick="saveAnswer(${index})" ${checked}>
+                    ${opt}
+                </label>
+            `;
+        });
+
+        html += `</div></div>`;
+        container.innerHTML = html;
+
+        // Botons
+        document.getElementById("prev-btn").disabled = (currentQuestion === 0);
+        if (currentQuestion === questions.length - 1) {
+            document.getElementById("next-btn").textContent = "Finalitzar";
+            document.getElementById("next-btn").setAttribute("onclick", "finishQuiz()");
+        } else {
+            document.getElementById("next-btn").textContent = "Següent";
+            document.getElementById("next-btn").setAttribute("onclick", "nextQuestion()");
+        }
+    }
+
+    function saveAnswer(index) {
+        userAnswers[currentQuestion] = index;
+    }
+
+    function nextQuestion() {
+        if (currentQuestion < questions.length - 1) {
+            currentQuestion++;
+            loadQuestion();
+        }
+    }
+
+    function prevQuestion() {
+        if (currentQuestion > 0) {
+            currentQuestion--;
+            loadQuestion();
+        }
+    }
+
+    function finishQuiz() {
+        clearInterval(timer);
+        if (confirm("Segur que vols finalitzar i veure la nota?")) {
+            calculateScore();
+        } else {
+            startTimer(); // Reprendre si cancel·la (encara que el confirm bloqueja, és millor per seguretat visual)
+        }
+    }
+
+    function calculateScore() {
+        let correct = 0;
+        let wrong = 0;
+        let blank = 0;
+
+        userAnswers.forEach((ans, index) => {
+            if (ans === null) {
+                blank++;
+            } else if (ans === questions[index].correct) {
+                correct++;
+            } else {
+                wrong++;
+            }
+        });
+
+        // Càlcul de la nota
+        // Cada pregunta val 0.4 punts (10/25).
+        // Penalització: 0.25 punts.
+        let rawScore = (correct * 0.4) - (wrong * 0.25);
+        if (rawScore < 0) rawScore = 0;
+        
+        // Mostrar resultats
+        document.getElementById("quiz-screen").classList.add("hidden");
+        document.getElementById("result-screen").classList.remove("hidden");
+
+        document.getElementById("final-score").textContent = rawScore.toFixed(2);
+        document.getElementById("res-name").textContent = `${userData.nom} ${userData.cognom}`;
+        document.getElementById("res-correct").textContent = correct;
+        document.getElementById("res-wrong").textContent = wrong;
+        document.getElementById("res-blank").textContent = blank;
+
+        userData.score = rawScore.toFixed(2);
+    }
+
+    function sendEmail() {
+        const subject = encodeURIComponent(`Resultat Examen Proporcionalitat - ${userData.nom} ${userData.cognom}`);
+        const body = encodeURIComponent(
+            `Hola Antoni,\n\n` +
+            `Sóc l'alumne/a ${userData.nom} ${userData.cognom} (${userData.email}).\n` +
+            `He finalitzat el qüestionari de proporcionalitat.\n\n` +
+            `NOTA FINAL: ${userData.score} / 10\n\n` +
+            `--- Detalls ---\n` +
+            `Encerts: ${document.getElementById("res-correct").textContent}\n` +
+            `Errors: ${document.getElementById("res-wrong").textContent}\n` +
+            `En blanc: ${document.getElementById("res-blank").textContent}\n\n` +
+            `Salutacions.`
+        );
+        
+        window.location.href = `mailto:antoni@cfasinguerlin.com?subject=${subject}&body=${body}`;
+    }
+
+</script>
+
+</body>
+</html>
